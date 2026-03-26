@@ -22,6 +22,9 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 const GEMINI_MODEL = "gemini-2.5-flash";
 
+// Helper function to clean text by removing asterisks
+const cleanText = (text) => text.replace(/\*/g, "");
+
 app.use(express.json());
 app.use(cors());
 app.use(express.static(path.join(__filenameDir, "public")));
@@ -111,17 +114,18 @@ app.post("/api/chat", async (req, res) => {
       ];
       for (const p of paths) {
         const v = pick(obj, p);
-        if (typeof v === "string" && !isHeaderLike(v)) return v.trim();
+        if (typeof v === "string" && !isHeaderLike(v))
+          return cleanText(v.trim());
         if (Array.isArray(v)) {
           const s = v.find((x) => typeof x === "string" && !isHeaderLike(x));
-          if (s) return s.trim();
+          if (s) return cleanText(s.trim());
         }
       }
       return null;
     };
 
     const quick = tryPaths(response);
-    if (quick) return res.status(200).json({ result: quick });
+    if (quick) return res.status(200).json({ result: cleanText(quick) });
 
     // fallback: collect all non-header strings and pick longest (most likely reply)
     const all = collectStrings(response);
@@ -135,11 +139,9 @@ app.post("/api/chat", async (req, res) => {
       "No valid text found in model response; response preview:",
       JSON.stringify(response).slice(0, 1000),
     );
-    return res
-      .status(500)
-      .json({
-        error: "No valid model text found. Check server logs for raw response.",
-      });
+    return res.status(500).json({
+      error: "No valid model text found. Check server logs for raw response.",
+    });
   } catch (error) {
     res.status(500).json({ error: error.message });
   }

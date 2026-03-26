@@ -10,9 +10,73 @@
     wrap.className = `message ${role === "user" ? "msg-user" : "msg-bot"}`;
     const body = document.createElement("div");
     body.className = "message-body";
-    body.textContent = text;
+
+    if (role === "bot") {
+      // Parse dan format response untuk bot
+      body.innerHTML = formatBotResponse(text);
+    } else {
+      body.textContent = text;
+    }
+
     wrap.appendChild(body);
     return wrap;
+  };
+
+  const formatBotResponse = (text) => {
+    // Escape HTML characters untuk security (XSS prevention)
+    let formatted = text
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    // Remove ALL markdown symbols
+    // Remove **bold** → bold
+    formatted = formatted.replace(/\*\*(.*?)\*\*/g, "$1");
+
+    // Remove italic *text* → text
+    formatted = formatted.replace(/\*(.*?)\*/g, "$1");
+
+    // Remove headers (#, ##, ###)
+    formatted = formatted.replace(/^#+\s+/gm, "");
+
+    // Remove inline code `text` → text
+    formatted = formatted.replace(/`([^`]+)`/g, "$1");
+
+    // Remove bullet points and numbered lists markers
+    // Remove "- " at line start
+    formatted = formatted.replace(/^\s*[-*]\s+/gm, "");
+    // Remove "1. ", "2. " etc at line start
+    formatted = formatted.replace(/^\s*\d+\.\s+/gm, "");
+
+    // Wrap text dengan <p> tags untuk spacing
+    const lines = formatted.split("\n");
+    let htmlOutput = [];
+    let inParagraph = false;
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+
+      // Skip empty lines
+      if (!trimmed) {
+        if (inParagraph) {
+          htmlOutput.push("</p>");
+          inParagraph = false;
+        }
+        continue;
+      }
+
+      // Wrap regular text dengan <p>
+      if (!inParagraph) {
+        htmlOutput.push("<p>");
+        inParagraph = true;
+      }
+      htmlOutput.push(line);
+    }
+    if (inParagraph) {
+      htmlOutput.push("</p>");
+    }
+
+    return htmlOutput.join("\n");
   };
 
   const scrollToBottom = () => {
